@@ -1,0 +1,3 @@
+country_id,operator_code,operator_name,mcc,mnc,prefix,prefix_len
+21,BA_DEFAULT,Bosnia default,218,03,387,3
+21,BA_MTLSIM,MTS BH example,218,03,38765,5

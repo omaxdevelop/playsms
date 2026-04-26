@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<plugin>
+	<name>operator</name>
+	<category>feature</category>
+	<version>2.0.0</version>
+	<description>Operator registry, prefixes, HLR providers</description>
+	<author>playSMS</author>
+</plugin>
