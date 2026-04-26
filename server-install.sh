@@ -12,27 +12,37 @@
 #   - Installs the playsmsd daemon as a systemd service + cron watchdog
 #   - Opens HTTP/HTTPS in UFW (only if UFW is already active)
 #
-# Quickest usage on a fresh Ubuntu 22.04 server:
+# Two ways to use it on a fresh Ubuntu 22.04 server:
 #
-#     wget -O server-install.sh \
-#         https://raw.githubusercontent.com/omaxdevelop/playsms/main/server-install.sh
-#     sudo bash server-install.sh
+# A) Upload the whole playSMS source folder (the one that contains web/,
+#    db/, daemon/, composer.json and this script) to the server and run:
 #
-# Or, if you already have the repo cloned locally:
+#        cd /path/to/playsms-source
+#        sudo bash server-install.sh
 #
-#     sudo bash server-install.sh
+#    The script auto-detects that it's sitting inside a valid playSMS
+#    source tree and installs from those files directly - no GitHub
+#    access is needed.
+#
+# B) Pull the source from a git repo automatically:
+#
+#        sudo PLAYSMS_REPO=https://github.com/omaxdevelop/playsms.git \
+#             PLAYSMS_FORCE_CLONE=1 bash server-install.sh
+#
+#    The repo must contain the playSMS tree at its root (web/, db/,
+#    daemon/, composer.json).
 #
 # Configuration via environment variables (all optional):
 #
-#     PLAYSMS_REPO     git URL to clone from
-#                      (default: https://github.com/omaxdevelop/playsms.git)
-#     PLAYSMS_BRANCH   branch / tag to check out (default: repo HEAD)
-#     PLAYSMS_SRC_DIR  where to clone the source (default: /opt/playsms-src)
-#     PLAYSMS_USE_LOCAL=1
-#                      skip the clone step and use the directory that holds
-#                      this script as the source (useful during development)
-#     PLAYSMS_DBPASS   override the auto-generated DB password
-#     PLAYSMS_AUTO=1   skip the interactive confirmation prompt
+#     PLAYSMS_REPO          git URL to clone from
+#                           (default: https://github.com/omaxdevelop/playsms.git)
+#     PLAYSMS_BRANCH        branch / tag to check out (default: repo HEAD)
+#     PLAYSMS_SRC_DIR       where to clone the source (default: /opt/playsms-src)
+#     PLAYSMS_USE_LOCAL=1   force "use this script's folder as source"
+#     PLAYSMS_FORCE_CLONE=1 force the git clone path even if the script
+#                           is sitting inside a valid source tree
+#     PLAYSMS_DBPASS        override the auto-generated DB password
+#     PLAYSMS_AUTO=1        skip the interactive confirmation prompt
 #
 # After it finishes, open  http://<server-ip>/  in a browser and log in
 # with the default playSMS admin credentials: admin / admin
@@ -44,16 +54,29 @@ set -euo pipefail
 # Configuration
 # ------------------------------------------------------------------
 
-# Where this script itself lives (used only when PLAYSMS_USE_LOCAL=1)
+# Where this script itself lives
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Git source
+# Git source (used only when we have to clone)
 GIT_REPO="${PLAYSMS_REPO:-https://github.com/omaxdevelop/playsms.git}"
 GIT_BRANCH="${PLAYSMS_BRANCH:-}"
 USE_LOCAL="${PLAYSMS_USE_LOCAL:-0}"
 
-# Where the source ends up on disk (clone target). When USE_LOCAL=1 we
-# overwrite this with SCRIPT_DIR after we've parsed the env.
+# Auto-detect: if this script is sitting inside a valid playSMS source
+# tree (e.g. you uploaded the whole folder via scp/rsync), use it
+# directly instead of cloning. The user can force the git path by
+# explicitly setting PLAYSMS_REPO and PLAYSMS_USE_LOCAL=0.
+if [[ "$USE_LOCAL" != "1" ]] \
+   && [[ -z "${PLAYSMS_FORCE_CLONE:-}" ]] \
+   && [[ -f "$SCRIPT_DIR/web/index.php" ]] \
+   && [[ -f "$SCRIPT_DIR/web/config-dist.php" ]] \
+   && [[ -f "$SCRIPT_DIR/db/playsms.sql" ]] \
+   && [[ -f "$SCRIPT_DIR/composer.json" ]] \
+   && [[ -f "$SCRIPT_DIR/daemon/linux/bin/playsmsd.php" ]]; then
+    USE_LOCAL=1
+fi
+
+# Where the source ends up on disk (clone target).
 SRC_DIR="${PLAYSMS_SRC_DIR:-/opt/playsms-src}"
 if [[ "$USE_LOCAL" == "1" ]]; then
     SRC_DIR="$SCRIPT_DIR"
